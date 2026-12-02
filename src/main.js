@@ -1,4 +1,5 @@
 import './style.css';
+import {sb,loadAll,save,drop,myStaff,listStaff,setApproved,removeStaff,importLocal} from './supa.js';
 
 new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true});
 {
@@ -6,7 +7,7 @@ const $=s=>document.querySelector(s);
 const S={cars:[],bookings:[],expenses:[],drivers:[]};
 let db=null,loaded=false,filter='active',editing=null,moving=null,carEditing=null,rateTouched=false;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const N=v=>{v=Number(v);return isFinite(v)?v:0};
+const N=v=>{v=Number(typeof v==='string'?v.replace(/,/g,''):v);return isFinite(v)?v:0};
 const naira=v=>(N(v)<0?'−':'')+'₦'+Math.abs(Math.round(N(v))).toLocaleString('en-NG');
 const short=v=>{const a=Math.abs(N(v)),s=N(v)<0?'−':'';return a>=1e6?s+'₦'+(a/1e6).toFixed(a>=1e7?0:1)+'m':a>=1e4?s+'₦'+Math.round(a/1e3)+'k':naira(v)};
 const pad=n=>String(n).padStart(2,'0');
@@ -27,18 +28,17 @@ const month=TODAY.slice(0,7);
 const stateOf=b=>b.status==='out'&&b.end<TODAY?'overdue':(b.status||'booked');
 const LBL={booked:'Booked',out:'Out',overdue:'Overdue',returned:'Returned',cancelled:'Cancelled',free:'Available',due:'Pick-up due'};
 
-/* ---- storage: shared database when available, this device otherwise ---- */
+/* ---- storage: Supabase (approved staff only) ---- */
 const LK='rentaldesk.v1';
-const saveLocal=()=>{try{localStorage.setItem(LK,JSON.stringify(S))}catch(e){}};
-const loadLocal=()=>{try{const o=JSON.parse(localStorage.getItem(LK)||'null');if(o)for(const k in S)S[k]=Array.isArray(o[k])?o[k]:[]}catch(e){}};
+const readLocal=()=>{try{const o=JSON.parse(localStorage.getItem(LK)||'null');if(!o)return null;const r={};for(const k in S)r[k]=Array.isArray(o[k])?o[k]:[];return r}catch(e){return null}};
+const saveErr=e=>toast(/fetch|network/i.test(e&&e.message||'')?'Could not save. Check your connection and try again.':'Could not save: '+(e&&e.message||'unknown error'));
 async function put(col,obj){
-  const {id,...body}=obj;
-  if(db){try{await db.collection(col).doc(id).set(body)}catch(e){toast(e&&e.code==='invalid_argument'?'You can view this dashboard but not change it.':e&&e.code==='quota_exceeded'?'Storage is full — delete some old records.':'Could not save. Check your connection and try again.');throw e}}
-  else{const a=S[col],i=a.findIndex(x=>x.id===id);if(i>=0)a[i]=obj;else a.push(obj);saveLocal();render()}
+  try{await save(col,obj)}catch(e){saveErr(e);throw e}
+  const a=S[col],i=a.findIndex(x=>x.id===obj.id);if(i>=0)a[i]=obj;else a.push(obj);render();
 }
 async function del(col,id){
-  if(db){try{await db.collection(col).doc(id).delete()}catch(e){toast('Could not delete. Try again.');throw e}}
-  else{S[col]=S[col].filter(x=>x.id!==id);saveLocal();render()}
+  try{await drop(col,id)}catch(e){toast('Could not delete. Try again.');throw e}
+  S[col]=S[col].filter(x=>x.id!==id);render();
 }
 async function remove(col,obj,what){await del(col,obj.id);toast(what+' deleted',()=>put(col,obj))}
 
@@ -88,7 +88,7 @@ let stateNote='';
 
 function renderBoard(){
   const R0=addD(TODAY,-2),SPAN=14;
-  if(!S.cars.length){$('#board').innerHTML=`<div class="empty">${loaded?'No cars yet. Add your first car under <b>Cars</b>.':'Loading…'}</div>`;return}
+  if(!S.cars.length){$('#board').innerHTML=`<div class="empty">${loaded?'No cars yet. Add your first car on the <a href="#fleet" style="color:var(--pri)">Fleet</a> page.':'Loading…'}</div>`;return}
   const head=Array.from({length:SPAN},(_,i)=>{const d=addD(R0,i),t=new Date(ms(d));return `<span class="${d===TODAY?'t':''}">${t.toLocaleDateString('en-GB',{weekday:'narrow',timeZone:'UTC'})}<br>${t.getUTCDate()}</span>`}).join('');
   $('#board').innerHTML=S.cars.map(c=>{
     const st=carState(c);
@@ -152,14 +152,26 @@ function renderExpenses(){
   $('#exRows').innerHTML=rows.length?rows.map(x=>`<tr><td class="nw">${fmtD(x.date)}</td><td>${x.carId?esc(carName(x.carId)):'General'}</td><td>${esc(x.category)}${x.sample?'<span class="sample" title="Sample"></span>':''}</td><td>${esc(x.note)}</td><td class="num">${naira(x.amount)}</td><td><div class="acts"><button class="sm dang" data-xdel="${esc(x.id)}">Delete</button></div></td></tr>`).join(''):`<tr><td colspan="6" class="note" style="padding:20px 8px">No costs recorded yet.</td></tr>`;
 }
 function renderCars(){
+  $('#carNote').hidden=!S.cars.length;
   $('#cars').innerHTML=S.cars.length?S.cars.map(c=>{const bs=S.bookings.filter(b=>b.carId===c.id&&live(b));const rv=bs.reduce((a,b)=>a+total(b),0),co=S.expenses.filter(x=>x.carId===c.id).reduce((a,x)=>a+N(x.amount),0);const dy=bs.filter(b=>b.status!=='booked').reduce((a,b)=>a+days(b),0);const st=carState(c);
-    return `<div class="card"><strong style="font-size:18px">${esc(c.name)}</strong><br><span class="plate">${esc(c.plate||'NO PLATE')}</span> <span class="pill p-${st.k}">${LBL[st.k]}</span><dl><dt>Daily rate</dt><dd>${naira(c.rate)}</dd><dt>Rentals</dt><dd>${bs.length}</dd><dt>Days rented</dt><dd>${dy}</dd><dt>Earned</dt><dd>${naira(rv)}</dd><dt>Costs</dt><dd>${naira(co)}</dd><dt>Profit</dt><dd><b>${naira(rv-co)}</b></dd></dl><button class="sm" data-car="${esc(c.id)}">Edit</button> <button class="sm" data-hist="${esc(c.name)}">History</button></div>`}).join(''):`<div class="empty">${loaded?'No cars yet — add the first one.':'Loading…'}</div>`;
+    return `<div class="card"><strong style="font-size:18px">${esc(c.name)}</strong><br><span class="plate">${esc(c.plate||'NO PLATE')}</span> <span class="pill p-${st.k}">${LBL[st.k]}</span><dl><dt>Daily rate</dt><dd>${naira(c.rate)}</dd><dt>Rentals</dt><dd>${bs.length}</dd><dt>Days rented</dt><dd>${dy}</dd><dt>Earned</dt><dd>${naira(rv)}</dd><dt>Costs</dt><dd>${naira(co)}</dd><dt>Profit</dt><dd><b>${naira(rv-co)}</b></dd></dl><button class="sm" data-car="${esc(c.id)}">Edit</button> <button class="sm" data-hist="${esc(c.name)}">History</button></div>`}).join(''):`<div class="empty">${loaded?'No cars yet — add the first one.<br><button class="pri" onclick="document.getElementById(\'addCar\').click()">+ Add a car</button>':'Loading…'}</div>`;
 }
+
+/* ---- money fields: show 250,000 while typing ---- */
+const commas=v=>{const d=String(v??'').replace(/[^\d]/g,'').replace(/^0+(?=\d)/,'');return d?Number(d).toLocaleString('en-US'):''};
+function fmtMoney(el){
+  const pos=el.selectionStart??el.value.length,before=el.value.slice(0,pos).replace(/[^\d]/g,'').length,v=commas(el.value);
+  if(v===el.value)return;el.value=v;
+  if(document.activeElement!==el)return;
+  let n=0,i=0;while(i<v.length&&n<before){if(/\d/.test(v[i]))n++;i++}el.setSelectionRange(i,i);
+}
+const fmtAll=()=>document.querySelectorAll('[data-money]').forEach(fmtMoney);
+document.addEventListener('input',e=>{if(e.target.matches&&e.target.matches('[data-money]'))fmtMoney(e.target)},true);
 
 /* ---- booking dialog ---- */
 const F=id=>$('#'+id);
 function openBooking(b){
-  if(!S.cars.length){toast('Add a car first, under Cars.');location.hash='fleet';return}
+  if(!S.cars.length){toast('Add a car first, on the Fleet page.');location.hash='fleet';return}
   editing=b||null;rateTouched=!!b;
   F('bkTitle').textContent=b?'Edit booking':'New booking';
   F('fCar').innerHTML=S.cars.map(c=>`<option value="${esc(c.id)}">${esc(c.name)} — ${naira(c.rate)}/day</option>`).join('');
@@ -167,7 +179,7 @@ function openBooking(b){
   F('fCar').value=d.carId;F('fStatus').value=d.status||'booked';F('fName').value=d.customer||'';F('fPhone').value=d.phone||'';
   F('fStart').value=d.start||'';F('fEnd').value=d.end||'';F('fRate').value=d.rate??'';F('fExtra').value=d.extra||'';
   F('fPaid').value=d.paid||'';F('fDep').value=d.deposit||'';F('fOdoOut').value=d.odoOut||'';F('fOdoIn').value=d.odoIn||'';F('fNotes').value=d.notes||'';F('fDriver').innerHTML='<option value="">Self-drive (no driver)</option>'+S.drivers.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');F('fDriver').value=d.driverId||'';F('fIdNo').value=d.idNo||'';
-  F('fDel').hidden=!b;bkSum();F('bkDlg').showModal();
+  F('fDel').hidden=!b;fmtAll();bkSum();F('bkDlg').showModal();
 }
 function formBooking(){return{id:editing?editing.id:uid(),carId:F('fCar').value,status:F('fStatus').value,customer:F('fName').value.trim(),phone:F('fPhone').value.trim(),start:F('fStart').value,end:F('fEnd').value,rate:N(F('fRate').value),extra:N(F('fExtra').value),paid:N(F('fPaid').value),deposit:N(F('fDep').value),odoOut:F('fOdoOut').value?N(F('fOdoOut').value):null,odoIn:F('fOdoIn').value?N(F('fOdoIn').value):null,notes:F('fNotes').value.trim(),driverId:F('fDriver').value,idNo:F('fIdNo').value.trim(),created:editing&&editing.created||new Date().toISOString(),...(editing&&editing.sample?{sample:true}:{})}}
 function clash(b){return S.bookings.find(o=>o.id!==b.id&&o.carId===b.carId&&live(o)&&o.status!=='returned'&&b.status!=='cancelled'&&o.start<b.end&&b.start<o.end)}
@@ -177,7 +189,7 @@ function bkSum(){
   const c=clash(b);const km=b.odoIn&&b.odoOut?` · ${(b.odoIn-b.odoOut).toLocaleString('en-NG')} km driven`:'';
   F('fSum').innerHTML=`${days(b)} day${days(b)>1?'s':''} × ${naira(b.rate)}${b.extra?` + ${naira(b.extra)} extra`:''} = <b>${naira(total(b))}</b> · balance <b class="${bal(b)>0?'owe':''}">${naira(bal(b))}</b>${km}`+(dClash(b)?`<br><span class="warn">${esc(drvName(b.driverId))} is already on another trip then.</span>`:'')+(c?`<br><span class="warn">Clashes with ${esc(c.customer)}'s booking (${fmtD(c.start)}–${fmtD(c.end)}).</span>`:'');
 }
-F('fCar').addEventListener('change',()=>{if(!rateTouched){const c=carOf(F('fCar').value);if(c)F('fRate').value=c.rate}bkSum()});
+F('fCar').addEventListener('change',()=>{if(!rateTouched){const c=carOf(F('fCar').value);if(c){F('fRate').value=c.rate;fmtMoney(F('fRate'))}}bkSum()});
 F('fRate').addEventListener('input',()=>rateTouched=true);
 F('bkForm').addEventListener('input',bkSum);
 F('fStart').addEventListener('change',()=>{if(F('fEnd').value<=F('fStart').value)F('fEnd').value=addD(F('fStart').value,1);bkSum()});
@@ -194,7 +206,7 @@ function openMove(b,dir){
   F('mvDateL').firstChild.textContent=out?'Pick-up date':'Returned on';
   F('mDate').value=out?(b.start>TODAY?TODAY:b.start):TODAY;
   F('mOdo').value=(out?b.odoOut:b.odoIn)||'';F('mPaid').value=b.paid||'';F('mExtra').value=b.extra||'';
-  F('mExtraL').hidden=out;F('mGo').textContent=out?'Hand over keys':'Car is back';mvSum();F('mvDlg').showModal();
+  F('mExtraL').hidden=out;F('mGo').textContent=out?'Hand over keys':'Car is back';fmtAll();mvSum();F('mvDlg').showModal();
 }
 function moved(){const{b,dir}=moving,o={...b};if(dir==='out'){o.status='out';o.start=F('mDate').value;if(o.end<=o.start)o.end=addD(o.start,1);o.odoOut=F('mOdo').value?N(F('mOdo').value):b.odoOut??null}else{o.status='returned';o.end=F('mDate').value<=o.start?addD(o.start,1):F('mDate').value;o.odoIn=F('mOdo').value?N(F('mOdo').value):b.odoIn??null;o.extra=N(F('mExtra').value)}o.paid=N(F('mPaid').value);return o}
 function mvSum(){const o=moved(),late=moving.dir==='in'?diff(moving.b.end,o.end):0;F('mSum').innerHTML=`${days(o)} day${days(o)>1?'s':''} · total <b>${naira(total(o))}</b> · balance <b class="${bal(o)>0?'owe':''}">${naira(bal(o))}</b>`+(late>0?`<br><span class="warn">${late} day${late>1?'s':''} late — charged at the daily rate.</span>`:'')}
@@ -203,7 +215,7 @@ F('mCancel').onclick=()=>F('mvDlg').close();
 F('mvForm').addEventListener('submit',async e=>{e.preventDefault();const o=moved();try{await put('bookings',o);F('mvDlg').close();toast(o.status==='out'?'Checked out':'Checked in')}catch(_){}});
 
 /* ---- cars ---- */
-function openCar(c){carEditing=c||null;F('carTitle').textContent=c?'Edit car':'Add a car';F('cName').value=c?c.name:'';F('cPlate').value=c?c.plate||'':'';F('cRate').value=c?c.rate:'';F('cDel').hidden=!c;F('carDlg').showModal()}
+function openCar(c){carEditing=c||null;F('carTitle').textContent=c?'Edit car':'Add a car';F('cName').value=c?c.name:'';F('cPlate').value=c?c.plate||'':'';F('cRate').value=c?c.rate:'';F('cDel').hidden=!c;fmtAll();F('carDlg').showModal()}
 F('carForm').addEventListener('submit',async e=>{e.preventDefault();const c={...(carEditing||{}),id:carEditing?carEditing.id:uid(),name:F('cName').value.trim(),plate:F('cPlate').value.trim().toUpperCase(),rate:N(F('cRate').value)};try{await put('cars',c);F('carDlg').close();toast('Car saved')}catch(_){}});
 F('cCancel').onclick=()=>F('carDlg').close();
 F('cDel').onclick=async()=>{const c=carEditing;F('carDlg').close();try{await remove('cars',c,'Car')}catch(_){}};
@@ -346,20 +358,73 @@ function renderStage(){
 const tick=()=>{const d=new Date();F('clock').textContent=d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})};tick();setInterval(tick,15000);
 F('gq').addEventListener('keydown',e=>{if(e.key==='Enter'){F('q').value=F('gq').value;filter='all';location.hash='bookings';renderBookings()}});
 
+/* ---- sign in, approval, account ---- */
+let me=null,signUp=false;
+function authView(v,msg=''){
+  F('auth').hidden=v==='app';document.querySelector('.app').hidden=v!=='app';
+  F('authForm').hidden=v!=='form';F('authWait').hidden=v!=='wait';F('authMsg').textContent=msg;F('authMsg').hidden=!msg;
+  if(v==='form'){F('authTitle').textContent=signUp?'Create an account':'Sign in';F('authGo').textContent=signUp?'Create account':'Sign in';
+    F('authSwap').innerHTML=signUp?'Already have an account? <button type="button" class="lnk" id="authToggle">Sign in</button>':'New here? <button type="button" class="lnk" id="authToggle">Create an account</button>';
+    F('aPass').autocomplete=signUp?'new-password':'current-password'}
+  if(v==='wait')F('waitWho').textContent=me?me.email:'';
+}
+document.addEventListener('click',e=>{if(e.target.id==='authToggle'){signUp=!signUp;authView('form')}});
+F('authForm').addEventListener('submit',async e=>{
+  e.preventDefault();const email=F('aEmail').value.trim(),password=F('aPass').value;
+  if(password.length<6){authView('form','Use a password of at least 6 characters.');return}
+  F('authGo').disabled=true;
+  try{
+    const {data,error}=signUp?await sb.auth.signUp({email,password}):await sb.auth.signInWithPassword({email,password});
+    if(error)throw error;
+    if(signUp&&!data.session){authView('form','Account created, but Supabase still requires email confirmation. Turn off “Confirm email” in the Supabase dashboard, then sign in.');return}
+    F('aPass').value='';await enter();
+  }catch(err){authView('form',/invalid login/i.test(err.message)?'Wrong email or password.':/already registered/i.test(err.message)?'That email already has an account. Sign in instead.':err.message)}
+  finally{F('authGo').disabled=false}
+});
+const signOut=async()=>{await sb.auth.signOut();me=null;for(const k in S)S[k]=[];loaded=false;F('acctDlg').open&&F('acctDlg').close();signUp=false;authView('form')};
+F('waitOut').onclick=signOut;F('acctOut').onclick=signOut;
+F('waitCheck').onclick=()=>enter();
+
+async function enter(){
+  try{me=await myStaff()}catch(e){authView('form',/fetch|network/i.test(e.message||'')?'Could not reach the server. Check your connection and try again.':'Could not sign you in: '+e.message);return}
+  if(!me){authView('form');return}
+  if(!me.approved){authView('wait');return}
+  F('meName').textContent=me.is_admin?'Admin':'Staff';F('meAv').textContent=(me.email||'?').slice(0,2).toUpperCase();
+  authView('app');await reload();
+}
+async function reload(){
+  try{const d=await loadAll();for(const k in S)S[k]=d[k];stateNote=''}
+  catch(e){stateNote='Could not load your data: '+e.message}
+  loaded=true;render();
+}
+window.addEventListener('focus',()=>{if(me&&me.approved&&!document.querySelector('dialog[open]'))reload()});
+
+async function openAcct(){
+  F('acctWho').textContent=me.email+(me.is_admin?' · admin':'');
+  const local=readLocal(),n=local?Object.values(local).reduce((a,x)=>a+x.length,0):0;
+  F('acctImport').hidden=!n;F('acctImportN').textContent=n;
+  F('acctTeam').hidden=!me.is_admin;
+  if(me.is_admin)await renderTeam();
+  F('acctDlg').showModal();
+}
+async function renderTeam(){
+  try{const rows=await listStaff();
+    F('teamList').innerHTML=rows.map(r=>{const self=r.user_id===me.user_id;return `<li><span class="w"><b>${esc(r.email)}</b><small>${r.is_admin?'Admin':r.approved?'Staff':'Waiting for approval'}${self?' · you':''}</small></span>${self?'':r.approved?`<button class="sm" data-st="off" data-u="${esc(r.user_id)}">Revoke</button>`:`<button class="sm pri" data-st="on" data-u="${esc(r.user_id)}">Approve</button>`}${self?'':`<button class="sm dang" data-st="del" data-u="${esc(r.user_id)}">Remove</button>`}</li>`}).join('')}
+  catch(e){F('teamList').innerHTML=`<li class="note">Could not load the team: ${esc(e.message)}</li>`}
+}
+F('teamList').addEventListener('click',async e=>{const b=e.target.closest('[data-st]');if(!b)return;const u=b.dataset.u,a=b.dataset.st;b.disabled=true;
+  try{if(a==='del')await removeStaff(u);else await setApproved(u,a==='on');toast(a==='on'?'Approved':a==='off'?'Access revoked':'Removed from the team')}catch(err){toast('Could not update: '+err.message)}
+  await renderTeam()});
+F('meBtn').onclick=openAcct;F('acctClose').onclick=()=>F('acctDlg').close();
+F('acctImportGo').onclick=async()=>{const local=readLocal();if(!local)return;F('acctImportGo').disabled=true;
+  try{await importLocal(local);localStorage.removeItem(LK);F('acctImport').hidden=true;toast('Imported into Supabase');await reload()}
+  catch(e){toast('Import failed: '+e.message)}finally{F('acctImportGo').disabled=false}};
+
 /* ---- start ---- */
 render();
 (async()=>{
-  let d=null;try{d=window.claude&&window.claude.use?await window.claude.use('db'):null}catch(_){d=null}
-  if(!d){loadLocal();loaded=true;stateNote='Saved on this device.';render();return}
-  db=d;const got={};let firm=0;
-  const timer=setTimeout(()=>{stateNote='Can’t reach the saved data yet — figures may be out of date.';loaded=true;render()},10000);
-  for(const col of Object.keys(S)){
-    db.collection(col).onSnapshot(snap=>{
-      S[col]=snap.docs.map(x=>({...x.data(),id:x.id}));got[col]=1;
-      if(!snap.metadata.fromCache&&!(firm&1<<Object.keys(S).indexOf(col))){firm|=1<<Object.keys(S).indexOf(col)}
-      if(firm===(1<<Object.keys(S).length)-1){clearTimeout(timer);if(stateNote.startsWith('Can'))stateNote=''}
-      loaded=Object.keys(got).length===Object.keys(S).length;render();
-    },e=>{clearTimeout(timer);stateNote='Saved data is unavailable right now.';loaded=true;render()});
-  }
+  if(!sb){authView('form','Supabase isn’t configured: add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to .env.');F('authGo').disabled=true;return}
+  const {data:{session}}=await sb.auth.getSession();
+  if(session)await enter();else authView('form');
 })();
 }

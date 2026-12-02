@@ -10,18 +10,36 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
-<div class="app">
+<div class="auth" id="auth">
+  <div class="authcard">
+    <div class="brandv"><span class="logo-mark">R</span><span><b>Rental</b><small>Dashboard</small></span></div>
+    <form id="authForm" hidden>
+      <h1 id="authTitle">Sign in</h1>
+      <label>Email<input id="aEmail" type="email" required autocomplete="email"></label>
+      <label>Password<input id="aPass" type="password" required minlength="6" autocomplete="current-password"></label>
+      <button class="pri" type="submit" id="authGo">Sign in</button>
+      <p class="note" id="authSwap"></p>
+    </form>
+    <div id="authWait" hidden>
+      <h1>Waiting for approval</h1>
+      <p class="note">You’re signed in as <b id="waitWho"></b>. An admin needs to approve your account before you can see the dashboard.</p>
+      <div class="pacts" style="margin-top:18px"><button class="pri" id="waitCheck">Check again</button><button id="waitOut">Sign out</button></div>
+    </div>
+    <p class="authmsg" id="authMsg">Loading…</p>
+  </div>
+</div>
+<div class="app" hidden>
 <aside class="side-nav">
   <div class="brandv"><span class="logo-mark">R</span><span><b>Rental</b><small>Dashboard</small></span></div>
   <nav aria-label="Sections">
-    <a href="#overview" title="Operations"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></a><a href="#bookings" title="Trips"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/></svg></a><a href="#fleet" title="Fleet"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M3 13l2-6h14l2 6v4h-2M3 13v4h2M3 13h18"/><circle cx="7.5" cy="17" r="1.5"/><circle cx="16.5" cy="17" r="1.5"/></svg></a><a href="#drivers" title="Drivers"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></a><a href="#expenses" title="Costs"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7H5a2 2 0 0 1 0-4h13v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15V7"/><circle cx="16" cy="14" r="1.5"/></svg></a><a href="#reports" title="Reports"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></a>
+    <a href="#overview" aria-label="Operations" data-tip="Operations"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></a><a href="#bookings" aria-label="Trips" data-tip="Trips"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/></svg></a><a href="#fleet" aria-label="Fleet" data-tip="Fleet"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M3 13l2-6h14l2 6v4h-2M3 13v4h2M3 13h18"/><circle cx="7.5" cy="17" r="1.5"/><circle cx="16.5" cy="17" r="1.5"/></svg></a><a href="#drivers" aria-label="Drivers" data-tip="Drivers"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></a><a href="#expenses" aria-label="Costs" data-tip="Costs"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7H5a2 2 0 0 1 0-4h13v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15V7"/><circle cx="16" cy="14" r="1.5"/></svg></a><a href="#reports" aria-label="Reports" data-tip="Reports"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></a>
   </nav>
 </aside>
 <div class="maincol">
 <div class="herobg" aria-hidden="true"></div>
 <header class="topbar">
   <div class="ask"><p>Hey, need help? 👋</p><input id="gq" type="search" placeholder="Just ask me anything" aria-label="Search trips, customers and cars"></div>
-  <div class="tr"><button class="circ" id="newBk" aria-label="New booking">+</button><span class="me"><span class="av">FD</span><span><b>Front desk</b><small id="clock">--:--</small></span></span></div>
+  <div class="tr"><button class="circ" id="newBk" aria-label="New booking">+</button><button type="button" class="me" id="meBtn" aria-label="Account and team"><span class="av" id="meAv">FD</span><span><b id="meName">Front desk</b><small id="clock">--:--</small></span></button></div>
   <div hidden><i id="kUse"></i><i id="kRev"></i><i id="kRevL"></i><i id="kNet"></i><i id="kOwed"></i><i id="headline"></i><i id="subline"></i></div>
 </header>
 
@@ -64,6 +82,7 @@
 </section>
 
 <section id="bookings" hidden>
+  <div class="phead"><div><h1>Trips</h1><p>Every booking, who has which car, and what is still owed.</p></div><button class="pri" onclick="document.getElementById('newBk').click()">+ New booking</button></div>
   <div class="tools">
     <input id="q" type="search" placeholder="Search customer, phone or car" aria-label="Search bookings">
     <span id="chips"></span>
@@ -74,11 +93,12 @@
 </section>
 
 <section id="expenses" hidden>
+  <div class="phead"><div><h1>Costs</h1><p>Fuel, repairs and other spending on each car.</p></div></div>
   <form class="addx" id="exForm">
     <label>Car<select id="exCar"></select></label>
     <label>Date<input type="date" id="exDate" required></label>
     <label>What for<select id="exCat"><option>Fuel</option><option>Repairs</option><option>Servicing</option><option>Car wash</option><option>Driver</option><option>Insurance & papers</option><option>Tracker</option><option>Other</option></select></label>
-    <label>Amount (₦)<input type="number" id="exAmt" min="0" step="100" required inputmode="numeric"></label>
+    <label>Amount (₦)<input type="text" inputmode="numeric" autocomplete="off" data-money id="exAmt" required></label>
     <label>Note<input id="exNote" placeholder="Optional"></label>
     <button class="pri" type="submit">Add cost</button>
   </form>
@@ -86,16 +106,17 @@
 </section>
 
 <section id="fleet" hidden>
-  <div class="tools"><button class="pri" id="addCar">+ Add a car</button><button id="clearSample" hidden>Clear sample bookings & costs</button></div>
+  <div class="phead"><div><h1>Fleet</h1><p>Your cars, their daily rates and how much each one earns.</p></div><div class="pacts"><button id="clearSample" hidden>Clear sample bookings & costs</button><button class="pri" id="addCar">+ Add a car</button></div></div>
   <div class="cars" id="cars"></div>
-  <p class="note">Car names, plates and daily rates are placeholders — tap Edit to put in the real ones.</p>
+  <p class="note" id="carNote">Car names, plates and daily rates are placeholders — tap Edit to put in the real ones.</p>
 </section>
 <section id="drivers" hidden>
-  <div class="tools"><button class="pri" id="addDrv">+ Add a driver</button></div>
+  <div class="phead"><div><h1>Drivers</h1><p>Drivers you can assign to chauffeured trips.</p></div><button class="pri" id="addDrv">+ Add a driver</button></div>
   <div class="cars" id="drvs"></div>
 </section>
 
 <section id="reports" hidden>
+  <div class="phead noprint"><div><h1>Reports</h1><p>Revenue, costs and trips for any date range.</p></div></div>
   <div class="tools noprint"><span id="rChips"></span>
     <label style="display:flex;gap:6px;align-items:center">From<input type="date" id="rFrom" style="margin:0;width:auto"></label>
     <label style="display:flex;gap:6px;align-items:center">To<input type="date" id="rTo" style="margin:0;width:auto"></label>
@@ -124,10 +145,10 @@
     <label>Customer ID / licence no.<input id="fIdNo" autocomplete="off"></label>
     <label>Pick-up date<input id="fStart" type="date" required></label>
     <label>Return date<input id="fEnd" type="date" required></label>
-    <label>Daily rate (₦)<input id="fRate" type="number" min="0" step="500" required inputmode="numeric"></label>
-    <label>Extra charges (₦)<input id="fExtra" type="number" min="0" step="500" inputmode="numeric" placeholder="Fuel, damage, late fee"></label>
-    <label>Amount paid (₦)<input id="fPaid" type="number" min="0" step="500" inputmode="numeric"></label>
-    <label>Caution deposit held (₦)<input id="fDep" type="number" min="0" step="500" inputmode="numeric"></label>
+    <label>Daily rate (₦)<input type="text" inputmode="numeric" autocomplete="off" data-money id="fRate" required></label>
+    <label>Extra charges (₦)<input type="text" inputmode="numeric" autocomplete="off" data-money id="fExtra" placeholder="Fuel, damage, late fee"></label>
+    <label>Amount paid (₦)<input type="text" inputmode="numeric" autocomplete="off" data-money id="fPaid"></label>
+    <label>Caution deposit held (₦)<input type="text" inputmode="numeric" autocomplete="off" data-money id="fDep"></label>
     <label>Odometer out (km)<input id="fOdoOut" type="number" min="0" inputmode="numeric"></label>
     <label>Odometer in (km)<input id="fOdoIn" type="number" min="0" inputmode="numeric"></label>
     <label class="full">Notes<textarea id="fNotes" rows="2" placeholder="ID checked, destination, driver included…"></textarea></label>
@@ -142,8 +163,8 @@
   <div class="f2">
     <label id="mvDateL">Date<input id="mDate" type="date" required></label>
     <label>Odometer (km)<input id="mOdo" type="number" min="0" inputmode="numeric"></label>
-    <label>Total paid so far (₦)<input id="mPaid" type="number" min="0" step="500" inputmode="numeric"></label>
-    <label id="mExtraL">Extra charges (₦)<input id="mExtra" type="number" min="0" step="500" inputmode="numeric"></label>
+    <label>Total paid so far (₦)<input type="text" inputmode="numeric" autocomplete="off" data-money id="mPaid"></label>
+    <label id="mExtraL">Extra charges (₦)<input type="text" inputmode="numeric" autocomplete="off" data-money id="mExtra"></label>
   </div>
   <div class="sum" id="mSum"></div>
   <div class="foot"><span></span><div><button type="button" id="mCancel">Cancel</button><button class="pri" type="submit" id="mGo">Confirm</button></div></div>
@@ -154,7 +175,7 @@
   <div class="f2">
     <label class="full">Make, model and year<input id="cName" required placeholder="Toyota Camry 2018"></label>
     <label>Plate number<input id="cPlate" placeholder="ABJ 123 XY"></label>
-    <label>Daily rate (₦)<input id="cRate" type="number" min="0" step="500" required inputmode="numeric"></label>
+    <label>Daily rate (₦)<input type="text" inputmode="numeric" autocomplete="off" data-money id="cRate" required></label>
   </div>
   <div class="foot"><button type="button" class="dang" id="cDel">Remove car</button><div><button type="button" id="cCancel">Cancel</button><button class="pri" type="submit">Save</button></div></div>
 </form></dialog>
@@ -168,6 +189,14 @@
   </div>
   <div class="foot"><button type="button" class="dang" id="dDel">Remove driver</button><div><button type="button" id="dCancel">Cancel</button><button class="pri" type="submit">Save</button></div></div>
 </form></dialog>
+
+<dialog id="acctDlg"><div class="dlgin">
+  <h2>Account</h2>
+  <p class="note" id="acctWho" style="margin:0 0 16px"></p>
+  <div id="acctImport" class="sum" hidden><span id="acctImportN"></span> records are saved in this browser from before the login was added. <button class="sm pri" id="acctImportGo" style="margin-left:6px">Import them</button></div>
+  <div id="acctTeam" hidden><h2 style="font-size:17px">Team</h2><p class="note" style="margin:-8px 0 8px">New sign-ups appear here. Approve the people who should see the dashboard.</p><ul class="alist" id="teamList"></ul></div>
+  <div class="foot" style="margin-top:18px"><button class="dang" id="acctOut">Sign out</button><button id="acctClose">Close</button></div>
+</div></dialog>
 
 <div class="toast" id="toast" hidden role="status"><span id="tMsg"></span><button id="tUndo" hidden>Undo</button></div>
 <script type="module" src="/src/main.js"></script>
