@@ -1,7 +1,9 @@
 import { createClient } from '@supabase/supabase-js';
 
-const url = import.meta.env.VITE_SUPABASE_URL;
-const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+// The project URL and publishable key are public by design (they ship to every browser);
+// row level security protects the data. Env vars override them, e.g. for another project.
+const url = import.meta.env.VITE_SUPABASE_URL || 'https://zczeshbibkywlggzyucx.supabase.co';
+const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_e0RSRnbe4Zp-L8s6gBXM-w_JgcFPx34';
 export const sb = url && key ? createClient(url, key) : null;
 
 // The app uses camelCase fields; the database uses snake_case columns.
